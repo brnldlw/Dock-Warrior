@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './useAuth'
+import { useIsNativeApp, showNativePaywall } from './useIsNativeApp'
 
 const TRIAL_DAYS_DEFAULT = 14
 
 export function useSubscription() {
   const { user } = useAuth()
+  const isNative = useIsNativeApp()
   const [subscription, setSubscription] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -68,6 +70,8 @@ export function useSubscription() {
 
   const startCheckout = async () => {
     if (!user) return null
+    // Stripe checkout is web only; the native iOS app must use In-App Purchase
+    if (isNative) { showNativePaywall(); return null }
     try {
       const response = await fetch('/api/create-checkout', {
         method: 'POST',

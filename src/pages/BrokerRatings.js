@@ -4,6 +4,8 @@ import { useAuth } from '../hooks/useAuth'
 import { useNavigate } from 'react-router-dom'
 import { Star, DollarSign, Clock, AlertTriangle, Plus, CheckCircle, XCircle, Search } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { containsObjectionable, fetchBlockedIds } from '../lib/moderation'
+import ContentActions from '../components/ContentActions'
 import './BrokerRatings.css'
 
 function StarPicker({ value, onChange }) {
@@ -29,7 +31,9 @@ function PaySpeedBadge({ days }) {
 export default function BrokerRatings() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [brokers, setBrokers] = useState([])
+  const [rows, setRows] = useState([])
+  const [blockedIds, setBlockedIds] = useState(new Set())
+  const [reportedIds, setReportedIds] = useState(new Set())
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [search, setSearch] = useState('')
@@ -49,6 +53,10 @@ export default function BrokerRatings() {
     fetchBrokers()
   }, [])
 
+  useEffect(() => {
+    fetchBlockedIds(user).then(setBlockedIds)
+  }, [user])
+
   const fetchBrokers = async () => {
     setLoading(true)
     const { data } = await supabase
@@ -56,9 +64,15 @@ export default function BrokerRatings() {
       .select('*')
       .order('created_at', { ascending: false })
 
-    if (data) {
+    if (data) setRows(data)
+    setLoading(false)
+  }
+
+  // Group visible reviews by broker. Admin-removed reviews, reviews from
+  // blocked users and ones just reported are left out of the list and averages.
+  const groupBrokers = () => {
       const grouped = {}
-      data.forEach(r => {
+      rows.filter(r => r.hidden !== true && !blockedIds.has(r.user_id) && !reportedIds.has(r.id)).forEach(r => {
         const key = r.broker_name.toLowerCase().trim()
         if (!grouped[key]) {
           grouped[key] = { name: r.broker_name, reviews: [] }
@@ -66,7 +80,7 @@ export default function BrokerRatings() {
         grouped[key].reviews.push(r)
       })
 
-      const list = Object.values(grouped).map(b => {
+      return Object.values(grouped).map(b => {
         const reviews = b.reviews
         const avg_rating = reviews.reduce((s, r) => s + r.overall_rating, 0) / reviews.length
         const avg_payment = reviews.filter(r => r.payment_speed_days).length > 0
@@ -80,17 +94,19 @@ export default function BrokerRatings() {
           ? would_work.filter(r => r.would_work_again).length / would_work.length : null
         return { ...b, avg_rating, avg_payment, detention_rate, work_again_rate, review_count: reviews.length }
       }).sort((a, b) => b.review_count - a.review_count)
-
-      setBrokers(list)
-    }
-    setLoading(false)
   }
+
+  const brokers = groupBrokers()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!user) { navigate('/login'); return }
     if (!form.broker_name.trim()) { toast.error('Enter the broker name'); return }
     if (form.overall_rating === 0) { toast.error('Add an overall rating'); return }
+    if (containsObjectionable(form.broker_name) || containsObjectionable(form.notes) || containsObjectionable(form.load_type)) {
+      toast.error('Your rating contains language that is not allowed. Please remove it and try again.')
+      return
+    }
     setSubmitting(true)
     try {
       const { error } = await supabase.from('broker_reviews').insert({
@@ -242,8 +258,21 @@ export default function BrokerRatings() {
                   </span>
                 )}
               </div>
-              {b.reviews.filter(r => r.notes).slice(0, 2).map((r, j) => (
-                <p key={j} className="broker-note">"{r.notes}"</p>
+              {/* Every card carries Report/Block: on its notes, or on the rating itself when there are none */}
+              {(b.reviews.some(r => r.notes) ? b.reviews.filter(r => r.notes).slice(0, 2) : b.reviews.slice(0, 1)).map(r => (
+                <div key={r.id}>
+                  {r.notes && <p className="broker-note">"{r.notes}"</p>}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                    <ContentActions
+                      contentType="broker_review"
+                      contentId={r.id}
+                      ownerId={r.user_id}
+                      text={r.notes ? `${r.broker_name}: ${r.notes}` : r.broker_name}
+                      onReported={rid => setReportedIds(prev => new Set(prev).add(rid))}
+                      onBlocked={uid => setBlockedIds(prev => new Set(prev).add(uid))}
+                    />
+                  </div>
+                </div>
               ))}
             </div>
           ))}

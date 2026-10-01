@@ -4,6 +4,8 @@ import { useAuth } from '../hooks/useAuth'
 import { MessageSquare, ThumbsUp, AlertTriangle, Clock, MapPin, Truck, DollarSign, Shield, Plus, RefreshCw, Filter } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { containsObjectionable, fetchBlockedIds } from '../lib/moderation'
+import ContentActions from '../components/ContentActions'
 import './CommunityFeed.css'
 
 const CATEGORIES = [
@@ -43,6 +45,8 @@ export default function CommunityFeed() {
   const [showForm, setShowForm] = useState(false)
   const [activeCategory, setActiveCategory] = useState('all')
   const [userUpvotes, setUserUpvotes] = useState(new Set())
+  const [blockedIds, setBlockedIds] = useState(new Set())
+  const [reportedIds, setReportedIds] = useState(new Set())
   const [form, setForm] = useState({
     content: '',
     category: 'general',
@@ -52,6 +56,7 @@ export default function CommunityFeed() {
   useEffect(() => {
     fetchPosts()
     if (user) fetchUserUpvotes()
+    fetchBlockedIds(user).then(setBlockedIds)
 
     // Auto refresh every 60 seconds
     const interval = setInterval(fetchPosts, 60000)
@@ -81,6 +86,10 @@ export default function CommunityFeed() {
     if (!user) { toast.error('Sign in to post'); return }
     if (!form.content.trim()) { toast.error('Write something first'); return }
     if (form.content.length > 500) { toast.error('Keep it under 500 characters'); return }
+    if (containsObjectionable(form.content)) {
+      toast.error('Your post contains language that is not allowed. Please remove it and try again.')
+      return
+    }
     setPosting(true)
     try {
       const { error } = await supabase.from('community_posts').insert({
@@ -132,9 +141,12 @@ export default function CommunityFeed() {
     }
   }
 
+  // Drop admin-removed posts, posts from blocked users, and ones just reported
+  const visiblePosts = posts.filter(p => p.hidden !== true && !blockedIds.has(p.user_id) && !reportedIds.has(p.id))
+
   const filtered = activeCategory === 'all'
-    ? posts
-    : posts.filter(p => p.category === activeCategory)
+    ? visiblePosts
+    : visiblePosts.filter(p => p.category === activeCategory)
 
   const charCount = form.content.length
 
@@ -258,6 +270,15 @@ export default function CommunityFeed() {
                 <p className="post-content">{post.content}</p>
                 <div className="post-footer">
                   <span className="post-driver">{post.driver_name || 'Anonymous Driver'}</span>
+                  <ContentActions
+                    contentType="community_post"
+                    contentId={post.id}
+                    ownerId={post.user_id}
+                    text={post.content}
+                    onReported={rid => setReportedIds(prev => new Set(prev).add(rid))}
+                    onBlocked={uid => setBlockedIds(prev => new Set(prev).add(uid))}
+                    style={{ marginLeft: 'auto', marginRight: 8 }}
+                  />
                   <button
                     className={`upvote-btn ${hasUpvoted ? 'upvoted' : ''}`}
                     onClick={() => handleUpvote(post)}

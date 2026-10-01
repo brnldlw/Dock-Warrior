@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { Shield, Mail, Lock, User } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -11,6 +11,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [loading, setLoading] = useState(false)
+  const [agreed, setAgreed] = useState(false)
   const { signIn, signUp } = useAuth()
   const navigate = useNavigate()
 
@@ -25,6 +26,7 @@ export default function Login() {
         navigate('/')
       } else {
         if (!fullName.trim()) { toast.error('Enter your name'); setLoading(false); return }
+        if (!agreed) { toast.error('You must agree to the Terms of Use to create an account'); setLoading(false); return }
         const { error } = await signUp(email, password, fullName)
         if (error) throw error
         toast.success('Account created! Check your email to confirm.')
@@ -105,13 +107,32 @@ export default function Login() {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%', justifyContent: 'center' }} disabled={loading}>
+          {mode === 'signup' && (
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 16, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={e => setAgreed(e.target.checked)}
+                style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0, accentColor: 'var(--orange)' }}
+                required
+              />
+              <span>
+                I agree to the <Link to="/terms" style={{ color: 'var(--orange)' }}>Terms of Use (EULA)</Link> and
+                understand DockWarrior has zero tolerance for objectionable content or abusive users
+              </span>
+            </label>
+          )}
+
+          <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%', justifyContent: 'center' }} disabled={loading || (mode === 'signup' && !agreed)}>
             {loading ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
 
         <p className="login-footer">
           Free forever for drivers. No credit card required.
+        </p>
+        <p className="login-footer" style={{ marginTop: 8 }}>
+          <Link to="/terms" style={{ color: 'var(--text-muted)' }}>Terms of Use (EULA)</Link>
         </p>
       </div>
     </div>

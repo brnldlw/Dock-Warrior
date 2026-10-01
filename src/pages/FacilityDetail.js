@@ -7,6 +7,8 @@ import {
   Droplets, Users, DollarSign, AlertTriangle, Plus, Camera
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { containsObjectionable, fetchBlockedIds } from '../lib/moderation'
+import ContentActions from '../components/ContentActions'
 import './FacilityDetail.css'
 
 function StarPicker({ value, onChange }) {
@@ -62,12 +64,14 @@ export default function FacilityDetail() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [facility, setFacility] = useState(null)
-  const [reviews, setReviews] = useState([])
+  const [allReviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [photos, setPhotos] = useState([])
   const [uploading, setUploading] = useState(false)
+  const [blockedIds, setBlockedIds] = useState(new Set())
+  const [reportedIds, setReportedIds] = useState(new Set())
 
   const [form, setForm] = useState({
     overall_rating: 0,
@@ -83,6 +87,10 @@ export default function FacilityDetail() {
   useEffect(() => {
     fetchFacilityAndReviews()
   }, [id])
+
+  useEffect(() => {
+    fetchBlockedIds(user).then(setBlockedIds)
+  }, [user])
 
   const fetchFacilityAndReviews = async () => {
     setLoading(true)
@@ -140,6 +148,10 @@ export default function FacilityDetail() {
       toast.error('Please add an overall rating')
       return
     }
+    if (containsObjectionable(form.notes)) {
+      toast.error('Your review contains language that is not allowed. Please remove it and try again.')
+      return
+    }
     setSubmitting(true)
     try {
       const { error } = await supabase.from('reviews').insert({
@@ -171,6 +183,9 @@ export default function FacilityDetail() {
 
   if (loading) return <div className="loading-spinner"><div className="spinner" />Loading facility...</div>
   if (!facility) return null
+
+  // Drop admin-removed reviews, reviews from blocked users, and ones just reported
+  const reviews = allReviews.filter(r => r.hidden !== true && !blockedIds.has(r.user_id) && !reportedIds.has(r.id))
 
   const avgRating = reviews.length > 0
     ? reviews.reduce((s, r) => s + r.overall_rating, 0) / reviews.length : 0
@@ -429,6 +444,17 @@ export default function FacilityDetail() {
                   ))}
                 </div>
               )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                <ContentActions
+                  contentType="review"
+                  contentId={review.id}
+                  ownerId={review.user_id}
+                  text={review.notes || `${review.overall_rating}-star review by ${review.driver_name || 'Anonymous Driver'}`}
+                  onReported={rid => setReportedIds(prev => new Set(prev).add(rid))}
+                  onBlocked={uid => setBlockedIds(prev => new Set(prev).add(uid))}
+                />
+              </div>
             </div>
           ))}
         </div>

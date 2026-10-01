@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
-import { useIsNativeApp } from '../hooks/useIsNativeApp'
+import { useIsNativeApp, showNativePaywall } from '../hooks/useIsNativeApp'
 
 /**
  * Drop-in replacement for <Link to="/pricing">.
- * In the native iOS app it shows "Visit dockwarrior.com to subscribe" text
- * instead of a button, satisfying Apple guideline 3.1.1.
+ * In the native iOS app it opens the native In-App Purchase paywall and never
+ * points at the website or web checkout, satisfying Apple guideline 3.1.1.
  * On web it behaves exactly like a normal Link to /pricing.
  */
 export default function ProUpgradeLink({ className, style, children }) {
@@ -12,9 +12,9 @@ export default function ProUpgradeLink({ className, style, children }) {
 
   if (isNative) {
     return (
-      <span style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic', ...style }}>
-        Subscribe at dockwarrior.com
-      </span>
+      <button type="button" className={className} style={style} onClick={showNativePaywall}>
+        {children}
+      </button>
     )
   }
 

@@ -69,12 +69,18 @@ export default function Profile() {
     }
     setDeleting(true)
     try {
-      await supabase.from('reviews').delete().eq('user_id', user.id)
-      await supabase.from('detention_logs').delete().eq('user_id', user.id)
-      await supabase.from('subscriptions').delete().eq('user_id', user.id)
-      await supabase.from('community_posts').delete().eq('user_id', user.id)
-      await supabase.from('referrals').delete().eq('user_id', user.id)
-      await supabase.from('profiles').delete().eq('id', user.id)
+      // The server deletes all data and the auth user itself, using the
+      // access token to prove who is asking.
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('No active session')
+      const response = await fetch('/api/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`
+        }
+      })
+      if (!response.ok) throw new Error(`Delete failed (${response.status})`)
       await signOut()
       toast.success('Account deleted successfully')
       navigate('/')
@@ -139,7 +145,7 @@ export default function Profile() {
         <div className="pro-upsell-bar">
           <Zap size={18} />
           <div>
-            <strong>Upgrade to Pro for $14/month</strong> — Unlimited AI, PDF detention invoices, route alerts, safety SMS and more.
+            <strong>{isNative ? 'Upgrade to Pro' : 'Upgrade to Pro for $14/month'}</strong> — Unlimited AI, PDF detention invoices, route alerts, safety SMS and more.
           </div>
           <button className="btn btn-primary btn-sm" onClick={handleGoProClick}>Upgrade Now</button>
         </div>
@@ -303,6 +309,11 @@ export default function Profile() {
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 20 }}>
               This will permanently delete your account and all data including reviews, detention logs, and subscription history. This cannot be undone.
             </p>
+            {isNative && (
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: 20 }}>
+                If you subscribed through the App Store, deleting your account does not cancel that subscription. Cancel it in your device Settings → Apple ID → Subscriptions.
+              </p>
+            )}
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 8 }}>
               Type <strong style={{ color: '#ef4444' }}>DELETE</strong> to confirm:
             </p>

@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useNavigate } from 'react-router-dom'
-import { Shield, Users, Search, Crown, Clock, Star, RefreshCw, XCircle, Plus } from 'lucide-react'
+import { Shield, Users, Search, Crown, Clock, Star, RefreshCw, XCircle, Plus, Flag, Trash2, Ban, CheckCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { CONTENT_TABLES } from '../lib/moderation'
 import './Admin.css'
 
 const ADMIN_USER_IDS = ['350c573e-b713-4c0b-aeee-7c1dc4f4fdc9']
@@ -24,6 +25,8 @@ export default function Admin() {
   const [stats, setStats] = useState({ total: 0, pro: 0, reviews: 0, logs: 0 })
   const [updating, setUpdating] = useState(null)
   const [dayInputs, setDayInputs] = useState({})
+  const [reports, setReports] = useState([])
+  const [moderating, setModerating] = useState(null)
 
   useEffect(() => {
     if (authLoading) return
@@ -100,6 +103,86 @@ export default function Admin() {
       toast.error('Failed to load data')
     } finally {
       setLoading(false)
+    }
+    fetchReports()
+  }
+
+  const fetchReports = async () => {
+    const { data, error } = await supabase
+      .from('content_reports')
+      .select('*')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+    if (error) {
+      toast.error('Failed to load content reports. Has supabase_moderation.sql been run?')
+      return
+    }
+    setReports(data || [])
+  }
+
+  const resolveReports = (match, status) =>
+    match(supabase.from('content_reports').update({ status, resolved_at: new Date().toISOString() })).eq('status', 'pending')
+
+  const removeContent = async (report) => {
+    const table = CONTENT_TABLES[report.content_type]
+    if (!table || !report.content_id) { toast.error('Unknown content for this report'); return }
+    setModerating(report.id)
+    try {
+      const { data, error } = await supabase.from(table).update({ hidden: true }).eq('id', report.content_id).select('id')
+      if (error) throw error
+      // No row back means it's already gone, or RLS blocked the update
+      if (!data || data.length === 0) toast('Content not found. It may already be deleted.')
+      else toast.success('Content removed')
+      // Close every pending report on this same item
+      const { error: reportError } = await resolveReports(q => q.eq('content_type', report.content_type).eq('content_id', report.content_id), 'removed')
+      if (reportError) throw reportError
+      fetchReports()
+    } catch (err) {
+      toast.error('Failed to remove content')
+    } finally {
+      setModerating(null)
+    }
+  }
+
+  const banUser = async (report) => {
+    const userId = report.content_owner_id
+    if (!userId) { toast.error('No user attached to this report'); return }
+    if (ADMIN_USER_IDS.includes(userId)) { toast.error('Cannot ban an admin'); return }
+    setModerating(report.id)
+    try {
+      const { error } = await supabase.from('banned_users').upsert({
+        user_id: userId,
+        reason: report.reason,
+        banned_by: user.id
+      }, { onConflict: 'user_id' })
+      if (error) throw error
+      // Hide everything they have posted
+      for (const table of Object.values(CONTENT_TABLES)) {
+        const { error: hideError } = await supabase.from(table).update({ hidden: true }).eq('user_id', userId)
+        if (hideError) throw hideError
+      }
+      const { error: reportError } = await resolveReports(q => q.eq('content_owner_id', userId), 'banned')
+      if (reportError) throw reportError
+      toast.success('User banned and their content removed')
+      fetchReports()
+    } catch (err) {
+      toast.error('Failed to ban user')
+    } finally {
+      setModerating(null)
+    }
+  }
+
+  const dismissReport = async (report) => {
+    setModerating(report.id)
+    try {
+      const { error } = await resolveReports(q => q.eq('id', report.id), 'dismissed')
+      if (error) throw error
+      toast.success('Report dismissed')
+      fetchReports()
+    } catch (err) {
+      toast.error('Failed to dismiss report')
+    } finally {
+      setModerating(null)
     }
   }
 
@@ -234,6 +317,54 @@ export default function Admin() {
           <div className="astat-label">Detention Logs</div>
         </div>
       </div>
+
+      {/* CONTENT REPORTS */}
+      <div className="section-header" style={{ marginTop: 8 }}>
+        <div className="accent-line" />
+        <h2>
+          <Flag size={24} style={{ verticalAlign: 'middle', marginRight: 8, color: 'var(--orange)' }} />
+          Content Reports <span className={`badge ${reports.length > 0 ? 'badge-red' : 'badge-gray'}`} style={{ verticalAlign: 'middle' }}>{reports.length} pending</span>
+        </h2>
+        <p>Reported and blocked content. Act on every report within 24 hours.</p>
+      </div>
+      {reports.length === 0 ? (
+        <div className="card" style={{ marginBottom: 28, color: 'var(--text-muted)', fontSize: 14 }}>
+          <CheckCircle size={14} style={{ verticalAlign: 'middle', marginRight: 6, color: 'var(--green)' }} />
+          No pending reports.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 28 }}>
+          {reports.map(r => {
+            const isModerating = moderating === r.id
+            return (
+              <div key={r.id} className="card">
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+                  <span className="badge badge-orange">{(r.content_type || 'unknown').replace(/_/g, ' ')}</span>
+                  <span className="badge badge-red">{r.reason || 'No reason'}</span>
+                  <span className="td-muted">{new Date(r.created_at).toLocaleString()}</span>
+                </div>
+                <p style={{ fontSize: 14, color: 'var(--text-secondary)', fontStyle: 'italic', lineHeight: 1.5, marginBottom: 8, wordBreak: 'break-word' }}>
+                  "{r.content_text ? (r.content_text.length > 240 ? r.content_text.slice(0, 240) + '…' : r.content_text) : 'No text captured'}"
+                </p>
+                <div className="user-id" style={{ marginBottom: 12 }}>
+                  author {r.content_owner_id ? r.content_owner_id.slice(0, 8) + '...' : 'unknown'} · reporter {r.reporter_id ? r.reporter_id.slice(0, 8) + '...' : 'unknown'}
+                </div>
+                <div className="action-btns">
+                  <button className="btn btn-danger btn-sm" onClick={() => removeContent(r)} disabled={isModerating}>
+                    <Trash2 size={12} /> Remove Content
+                  </button>
+                  <button className="btn btn-danger btn-sm" onClick={() => banUser(r)} disabled={isModerating || !r.content_owner_id}>
+                    <Ban size={12} /> Ban User
+                  </button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => dismissReport(r)} disabled={isModerating}>
+                    <XCircle size={12} /> Dismiss
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       <div className="admin-toolbar">
         <div style={{ position: 'relative', flex: 1 }}>

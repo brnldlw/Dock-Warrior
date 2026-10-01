@@ -232,13 +232,9 @@ export default function Home() {
               <Link to="/login" className="btn btn-primary btn-lg">
                 Create Free Account
               </Link>
-              {isNative ? (
-                <span style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>Visit dockwarrior.com to subscribe</span>
-              ) : (
-                isNative
+              {isNative
                 ? <button style={{background:'none',border:'none',color:'var(--orange)',cursor:'pointer',fontSize:14,fontWeight:600}} onClick={showNativePaywall}>⚔ Upgrade to Pro</button>
-                : <Link to="/pricing" className="btn btn-secondary btn-lg">See Pro Features</Link>
-              )}
+                : <Link to="/pricing" className="btn btn-secondary btn-lg">See Pro Features</Link>}
             </div>
           </div>
         </div>

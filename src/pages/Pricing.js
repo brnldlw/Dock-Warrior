@@ -3,7 +3,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useSubscription } from '../hooks/useSubscription'
 import { CheckCircle, Shield, Zap, AlertTriangle, Crown } from 'lucide-react'
 import './Pricing.css'
-import { useIsNativeApp } from '../hooks/useIsNativeApp'
+import { useIsNativeApp, showNativePaywall } from '../hooks/useIsNativeApp'
 
 const FREE_FEATURES = [
   'Search any dock or facility',
@@ -53,8 +53,16 @@ export default function Pricing() {
       <div className="page" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "80vh", textAlign: "center", padding: "40px 20px" }}>
         <div>
           <h2 style={{ fontFamily: "Barlow Condensed, sans-serif", fontSize: 28, fontWeight: 900, textTransform: "uppercase", marginBottom: 16 }}>Go Pro</h2>
-          <p style={{ color: "var(--text-secondary)", fontSize: 16, lineHeight: 1.6, marginBottom: 24 }}>Subscribe to DockWarrior Pro at dockwarrior.com to unlock unlimited AI, detention invoicing, load calculator, and more.</p>
-          <p style={{ color: "var(--orange)", fontSize: 14, fontWeight: 600 }}>$14/month · Cancel anytime</p>
+          <p style={{ color: "var(--text-secondary)", fontSize: 16, lineHeight: 1.6, marginBottom: 24 }}>Unlock unlimited AI, detention invoicing, the full load calculator, and more with DockWarrior Pro.</p>
+          {isPro ? (
+            <div className="pro-active-badge">
+              <Crown size={16} /> You're a Pro Member
+            </div>
+          ) : (
+            <button className="btn btn-primary btn-lg" style={{ justifyContent: "center" }} onClick={showNativePaywall}>
+              <Zap size={18} /> Upgrade to Pro
+            </button>
+          )}
         </div>
       </div>
     )
@@ -62,6 +70,8 @@ export default function Pricing() {
 
   const handleProClick = () => {
     if (!user) { window.location.href = '/login'; return }
+    // Never send the native iOS app to web checkout (App Store guideline 3.1.1)
+    if (isNative) { showNativePaywall(); return }
     window.location.href = STRIPE_LINK
   }
 

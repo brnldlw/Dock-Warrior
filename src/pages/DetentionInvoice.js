@@ -284,15 +284,11 @@ ${form.notes ? `<div class="section"><h3>Notes</h3><div class="notes-box">${form
         <div className="invoice-pro-banner">
           <Zap size={18} />
           <div>
-            <strong>Pro Feature</strong> — Detention invoices are available to Pro members. Upgrade for $9/month.
+            <strong>Pro Feature</strong> — Detention invoices are available to Pro members. {isNative ? 'Upgrade to unlock them.' : 'Upgrade for $9/month.'}
           </div>
-          {isNative ? (
-                <span style={{ fontSize: 13, color: 'var(--text-muted)', fontStyle: 'italic' }}>Visit dockwarrior.com to subscribe</span>
-              ) : (
-                isNative
-                ? <button style={{background:'none',border:'none',color:'var(--orange)',cursor:'pointer',fontSize:14,fontWeight:600}} onClick={showNativePaywall}>⚔ Upgrade to Pro</button>
-                : <Link to="/pricing" className="btn btn-primary btn-sm">Upgrade to Pro</Link>
-              )}
+          {isNative
+            ? <button style={{background:'none',border:'none',color:'var(--orange)',cursor:'pointer',fontSize:14,fontWeight:600}} onClick={showNativePaywall}>⚔ Upgrade to Pro</button>
+            : <Link to="/pricing" className="btn btn-primary btn-sm">Upgrade to Pro</Link>}
         </div>
       )}
 
