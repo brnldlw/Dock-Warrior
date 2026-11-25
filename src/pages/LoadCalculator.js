@@ -283,7 +283,7 @@ export default function LoadCalculator() {
                   </div>
                   {isNative
                 ? <button style={{background:'none',border:'none',color:'var(--orange)',cursor:'pointer',fontSize:14,fontWeight:600}} onClick={showNativePaywall}>⚔ Upgrade to Pro</button>
-                : <Link to="/pricing" className="btn btn-primary btn-sm">Upgrade — $12.99/mo</Link>}
+                : <Link to="/pricing" className="btn btn-primary btn-sm">Upgrade — $14.99/mo</Link>}
                 </div>
               )}
             </>

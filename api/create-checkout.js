@@ -36,7 +36,7 @@ module.exports = async (req, res) => {
               description: 'Unlimited reviews, PDF detention invoices, route alerts, safety SMS, and more.',
               images: ['https://dockwarrior.com/wp-content/uploads/2026/05/Firefly_Gemini-Flash_Spell-Empowers-correctly.-Spelled-wrong-on-this.-74789-1.png'],
             },
-            unit_amount: 1299,
+            unit_amount: 1499,
             recurring: {
               interval: 'month',
             },
