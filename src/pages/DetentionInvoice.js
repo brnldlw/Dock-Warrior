@@ -284,7 +284,7 @@ ${form.notes ? `<div class="section"><h3>Notes</h3><div class="notes-box">${form
         <div className="invoice-pro-banner">
           <Zap size={18} />
           <div>
-            <strong>Pro Feature</strong> — Detention invoices are available to Pro members. {isNative ? 'Upgrade to unlock them.' : 'Upgrade for $9/month.'}
+            <strong>Pro Feature</strong> — Detention invoices are available to Pro members. {isNative ? 'Upgrade to unlock them.' : 'Upgrade for $12.99/month.'}
           </div>
           {isNative
             ? <button style={{background:'none',border:'none',color:'var(--orange)',cursor:'pointer',fontSize:14,fontWeight:600}} onClick={showNativePaywall}>⚔ Upgrade to Pro</button>

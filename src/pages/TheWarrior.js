@@ -297,7 +297,7 @@ export default function TheWarrior() {
               </div>
               {isNative
                 ? <button className="btn btn-primary btn-lg" style={{ marginTop: 24 }} onClick={showNativePaywall}><Zap size={18} /> Upgrade to Pro</button>
-                : <Link to="/pricing" className="btn btn-primary btn-lg" style={{ marginTop: 24 }}><Zap size={18} /> Upgrade to Pro — $14/mo</Link>}
+                : <Link to="/pricing" className="btn btn-primary btn-lg" style={{ marginTop: 24 }}><Zap size={18} /> Upgrade to Pro — $12.99/mo</Link>}
             </div>
           </div>
         )}

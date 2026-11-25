@@ -145,7 +145,7 @@ export default function Profile() {
         <div className="pro-upsell-bar">
           <Zap size={18} />
           <div>
-            <strong>{isNative ? 'Upgrade to Pro' : 'Upgrade to Pro for $14/month'}</strong> — Unlimited AI, PDF detention invoices, route alerts, safety SMS and more.
+            <strong>{isNative ? 'Upgrade to Pro' : 'Upgrade to Pro for $12.99/month'}</strong> — Unlimited AI, PDF detention invoices, route alerts, safety SMS and more.
           </div>
           <button className="btn btn-primary btn-sm" onClick={handleGoProClick}>Upgrade Now</button>
         </div>
