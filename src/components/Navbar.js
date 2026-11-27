@@ -11,6 +11,7 @@ export default function Navbar() {
   const navigate = useNavigate()
   const isNative = useIsNativeApp()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [openDropdown, setOpenDropdown] = useState(null)
 
   const handleSignOut = async () => {
     await signOut()
@@ -18,7 +19,13 @@ export default function Navbar() {
     setMenuOpen(false)
   }
 
-  useEffect(() => { setMenuOpen(false) }, [location.pathname])
+  useEffect(() => { setMenuOpen(false); setOpenDropdown(null) }, [location.pathname])
+
+  useEffect(() => {
+    const close = () => setOpenDropdown(null)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [])
 
   const p = location.pathname
 
@@ -53,24 +60,24 @@ export default function Navbar() {
 
           <div className="desktop-nav">
             <div className="desktop-dropdown">
-              <button className="nav-link">
+              <button className="nav-link" onClick={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === 'intel' ? null : 'intel') }}>
                 <Search size={14} /> Intelligence
               </button>
-              <div className="desktop-dropdown-menu">
+              <div className={`desktop-dropdown-menu${openDropdown === 'intel' ? ' open' : ''}`}>
                 {['/search','/truck-stops','/brokers','/leaderboard','/route','/feed'].map((to, i) => (
-                  <Link key={to} to={to} className="dropdown-item">
+                  <Link key={to} to={to} className="dropdown-item" onClick={() => setOpenDropdown(null)}>
                     {['Search Docks','Truck Stops','Broker Ratings','Leaderboard','Route Intelligence','Driver Feed'][i]}
                   </Link>
                 ))}
               </div>
             </div>
             <div className="desktop-dropdown">
-              <button className="nav-link">
+              <button className="nav-link" onClick={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === 'tools' ? null : 'tools') }}>
                 <Clock size={14} /> Tools
               </button>
-              <div className="desktop-dropdown-menu">
+              <div className={`desktop-dropdown-menu${openDropdown === 'tools' ? ' open' : ''}`}>
                 {['/timer','/invoice','/calculator','/safety','/emergency','/add-facility','/contact','/warrior','/referral'].map((to, i) => (
-                  <Link key={to} to={to} className="dropdown-item">
+                  <Link key={to} to={to} className="dropdown-item" onClick={() => setOpenDropdown(null)}>
                     {['Detention Timer','Detention Invoice','Load Calculator','Safety Check-In','Emergency Services','Add a Dock','Contact Us','The Warrior AI','Refer a Driver'][i]}
                   </Link>
                 ))}

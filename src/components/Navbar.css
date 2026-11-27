@@ -80,7 +80,7 @@
 
 /* Desktop dropdown */
 .desktop-dropdown { position: relative; }
-.desktop-dropdown:hover .desktop-dropdown-menu { display: block; }
+.desktop-dropdown-menu.open { display: block; }
 
 .desktop-dropdown-menu {
   display: none;
