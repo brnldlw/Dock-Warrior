@@ -25,6 +25,7 @@ import TheWarrior from './pages/TheWarrior'
 import './App.css'
 import ResetPassword from './pages/ResetPassword'
 import Terms from './pages/Terms'
+import DeleteAccount from './pages/DeleteAccount'
 import InstallBanner from './components/InstallBanner'
 
 export default function App() {
@@ -57,6 +58,7 @@ export default function App() {
               <Route path="/warrior" element={<TheWarrior />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/terms" element={<Terms />} />
+              <Route path="/delete-account" element={<DeleteAccount />} />
             </Routes>
           </main>
           <Toaster
